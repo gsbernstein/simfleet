@@ -184,6 +184,8 @@ worktree, and you still start lanes with the worktree root.
   // Everything below is optional.
   "nativeAuth": { "provider": "your-auth-provider", "allowedAppIdentifiers": ["com.example.app.dev", "com.example.app"] },
   "simslimProfile": ".simslim/profile.json",
+  "simslimMode": "auto",                                        // start disabled services on demand; default "on"
+  "simslimIdle": "5m",                                          // with "auto": how long an unused service stays up
   "autoSlim": true,
   "stateDirectoryName": "My App Sim Fleet",                     // ~/Library/Application Support/<name>
   "cacheDirectoryName": "My App Sim Fleet",                     // ~/Library/Caches/<name>/native

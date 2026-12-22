@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
 - A worktree can run on several devices at once. Starting another debug lane from a worktree that
   already has one (say an Android emulator next to an iPhone) reuses that worktree's Metro and port
   instead of failing. Stopping a lane leaves Metro running while another lane still uses it.
+- `"simslimMode": "auto"` boots iOS simulators with `simslim auto`, so a disabled service such as
+  HealthKit starts when an app asks for it instead of failing. `simslimIdle` sets how long an unused
+  service stays up. Needs SimSlim 0.17+ and iOS 18.5+.
 
 ### Fixed
 

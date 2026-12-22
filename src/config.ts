@@ -2,6 +2,7 @@ import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { parseSimSlimSettings, type SimSlimMode } from "./simslim";
 
 export const APP_ENVIRONMENTS = ["development", "staging", "preprod", "production"] as const;
 export const BUILD_MODES = ["debug", "release"] as const;
@@ -42,6 +43,10 @@ export type ProjectConfigFile = {
   stateDirectoryName?: string;
   cacheDirectoryName?: string;
   simslimProfile?: string;
+  /** "on" (default) disables services; "auto" starts them on demand (SimSlim 0.17+, iOS 18.5+). */
+  simslimMode?: SimSlimMode;
+  /** With "auto", how long an unused service stays up, e.g. "5m"; "0" never stops it. */
+  simslimIdle?: string;
   /** Slim every booted device automatically unless opted out (default true). */
   autoSlim?: boolean;
   /** Process names the dashboard treats as "the app" when attributing memory. */
@@ -234,9 +239,10 @@ export const FLEET_CONFIG = {
     "Application Support",
     projectConfig.stateDirectoryName || defaultDirectoryName(),
   ),
-  simslimProfilePath: projectConfig.simslimProfile
-    ? path.resolve(PROJECT_ROOT, projectConfig.simslimProfile)
-    : null,
+  simslim: parseSimSlimSettings(
+    projectConfig,
+    projectConfig.simslimProfile ? path.resolve(PROJECT_ROOT, projectConfig.simslimProfile) : null,
+  ),
   screenshotRefreshMs: 4000,
 } as const;
 

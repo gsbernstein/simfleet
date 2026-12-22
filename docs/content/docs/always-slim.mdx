@@ -23,6 +23,16 @@ asks for stock.**
   </Tab>
 </Tabs>
 
+## Services on demand
+
+By default a disabled service stays off, so features that need it (HealthKit, for example) fail. With `"simslimMode": "auto"`, simfleet boots iOS simulators with `simslim auto` instead: a disabled service starts when an installed app first asks for it and stops again once idle.
+
+```json
+{ "simslimMode": "auto", "simslimIdle": "5m" }
+```
+
+This needs SimSlim 0.17+ and iOS 18.5+; boots fail on older versions. The first request to a service can take several seconds while it starts.
+
 ## Auto-slim
 
 While `simfleet serve` runs, it checks every 15 seconds for devices that are booted but not slim — for example, ones started from Xcode, Android Studio, `xcrun simctl boot`, or another tool.

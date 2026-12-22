@@ -47,6 +47,12 @@ In a monorepo, put `.sim-fleet/project.json` in the app's directory (for example
 <ParamField body="simslimProfile" type="string">
   Path to a SimSlim profile JSON applied on every iOS boot.
 </ParamField>
+<ParamField body="simslimMode" type="'on' | 'auto'" default="on">
+  `auto` starts a disabled service when an installed app asks for it and stops it once idle, instead of disabling it outright. Needs SimSlim 0.17+ and iOS 18.5+. See [Services on demand](/docs/always-slim#services-on-demand).
+</ParamField>
+<ParamField body="simslimIdle" type="string">
+  With `"simslimMode": "auto"`, how long an unused service stays up, such as `"5m"`. `"0"` never stops it. Defaults to SimSlim's 30 seconds.
+</ParamField>
 <ParamField body="autoSlim" type="boolean" default="true">
   Slim devices booted outside the fleet. See [Always slim](/docs/always-slim).
 </ParamField>
