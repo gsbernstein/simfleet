@@ -45,7 +45,7 @@ export type ProjectConfigFile = {
   simslimProfile?: string;
   /** "on" (default) disables services; "auto" starts them on demand (SimSlim 0.17+, iOS 18.5+). */
   simslimMode?: SimSlimMode;
-  /** With "auto", how long an unused service stays up, e.g. "5m"; "0" never stops it. */
+  /** With "auto", how long an unused service stays up, e.g. "5m"; "0" never stops it (SimSlim 0.18+). */
   simslimIdle?: string;
   /** Slim every booted device automatically unless opted out (default true). */
   autoSlim?: boolean;

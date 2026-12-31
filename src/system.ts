@@ -14,7 +14,7 @@ import {
   type AppEnvironment,
   type BuildMode,
 } from "./config";
-import { simSlimApplyArgs, simSlimProfileArgs, simSlimVerified } from "./simslim";
+import { simSlimApplyArgs, simSlimProfileArgs, simSlimVerified, type SimSlimVerification } from "./simslim";
 import type { FleetSession } from "./state";
 
 type ProcessInfo = {
@@ -217,18 +217,20 @@ const simSlimProfilePath = simSlimSettings.profilePath;
 let lastSimSlimInventory: SimSlimInventory | null = null;
 
 /** Whether a booted simulator matches the project's slim mode and profile, without changing it. */
-async function checkSimSlim(
-  udid: string,
-  timeoutMs: number,
-): Promise<{ verified: boolean; output: string }> {
-  const [verify, status] = await Promise.all([
+async function checkSimSlim(udid: string, timeoutMs: number): Promise<SimSlimVerification> {
+  const [verify, status, report] = await Promise.all([
     run("simslim", ["verify", udid, ...simSlimProfileArgs(simSlimSettings), "--json"], { timeoutMs }),
     simSlimSettings.mode === "auto" ? run("simslim", ["status", udid, "--json"], { timeoutMs }) : null,
+    simSlimSettings.mode === "auto" && simSlimSettings.idleSeconds !== null
+      ? run("simslim", ["auto", "report", udid, "--since", "1s", "--json"], { timeoutMs })
+      : null,
   ]);
-  return {
-    verified: simSlimVerified(simSlimSettings, verify.stdout, status && status.stdout),
-    output: verify.stderr.trim() || verify.stdout.trim(),
-  };
+  return simSlimVerified(
+    simSlimSettings,
+    verify.stdout,
+    status && status.exitCode === 0 ? status.stdout : null,
+    report && report.exitCode === 0 ? report.stdout : null,
+  );
 }
 
 async function readSimSlimInventory(): Promise<SimSlimInventory> {
@@ -243,7 +245,7 @@ async function readSimSlimInventory(): Promise<SimSlimInventory> {
     const verifiedDevices = await Promise.all(
       devices.map(async (device) => {
         if (!device.memory || !device.managedDisabled) return device;
-        return { ...device, verified: (await checkSimSlim(device.udid, 15_000)).verified };
+        return { ...device, verified: (await checkSimSlim(device.udid, 15_000)).ok };
       }),
     );
     const inventory = {
@@ -763,7 +765,7 @@ export async function simulatorAction(
     result = await openSimulatorWindow(udid);
   } else if (action === "slim" || action === "boot") {
     // Unlike `on`, `auto` always reboots, so leave a simulator that already matches alone.
-    if (simSlimSettings.mode === "auto" && (await checkSimSlim(udid, 30_000)).verified) return;
+    if (simSlimSettings.mode === "auto" && (await checkSimSlim(udid, 30_000)).ok) return;
     const failures: string[] = [];
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       result = await run("simslim", simSlimApplyArgs(simSlimSettings, udid), {
@@ -772,13 +774,13 @@ export async function simulatorAction(
         timeoutMs: 300_000,
       });
       const check = await checkSimSlim(udid, 30_000);
-      if (check.verified) return;
+      if (check.ok) return;
 
       failures.push(
         [
           `attempt ${attempt}`,
           result.stderr.trim() || result.stdout.trim() || `simslim exited ${result.exitCode}`,
-          check.output || "profile verification failed",
+          check.reason,
         ].join(": "),
       );
     }
