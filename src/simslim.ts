@@ -15,13 +15,15 @@ export type SimSlimSettings = {
 };
 
 const DURATION_UNITS: Record<string, number> = { h: 3600, m: 60, s: 1 };
+const DEFAULT_AUTO_IDLE_SECONDS = 30;
 
 function durationSeconds(duration: string): number {
   let total = 0;
   for (const [, amount, unit] of duration.matchAll(/(\d+(?:\.\d+)?)(h|m|s)/g)) {
     total += Number(amount) * DURATION_UNITS[unit!]!;
   }
-  return Math.round(total);
+  // SimSlim truncates to whole seconds; round to microseconds first to absorb float error.
+  return Math.floor(Math.round(total * 1e6) / 1e6);
 }
 
 export function parseSimSlimSettings(
@@ -39,11 +41,15 @@ export function parseSimSlimSettings(
       throw new Error(`simslimIdle must be a duration such as "30s" or "5m", or "0" to never stop services`);
     }
   }
+  const idleSeconds = idle === null ? null : durationSeconds(idle as string);
+  if (idle !== null && idle !== "0" && idleSeconds! < 1) {
+    throw new Error('simslimIdle must be at least 1s, or "0" to never stop services');
+  }
   return {
     mode: mode as SimSlimMode,
     profilePath,
     idle: idle as string | null,
-    idleSeconds: idle === null ? null : durationSeconds(idle as string),
+    idleSeconds,
   };
 }
 
@@ -111,18 +117,27 @@ export function simSlimVerified(
   if (status === null) return { ok: false, reason: "could not read simslim status output" };
   if (status.auto !== true) return { ok: false, reason: "auto mode is off" };
   if (missing.length > 0) return { ok: false, reason: `services not disabled: ${missing.join(", ")}` };
+  const report = reportJson === null ? null : parseJson<{ idleSeconds?: unknown }>(reportJson);
+  const reportedIdle =
+    typeof report?.idleSeconds === "number" && Number.isFinite(report.idleSeconds)
+      ? report.idleSeconds
+      : null;
   if (settings.idleSeconds !== null) {
-    const report = reportJson === null ? null : parseJson<{ idleSeconds?: unknown }>(reportJson);
-    if (typeof report?.idleSeconds !== "number" || !Number.isFinite(report.idleSeconds)) {
+    if (reportedIdle === null) {
       return { ok: false, reason: "could not read the idle timeout (needs SimSlim 0.18+)" };
     }
-    if (report.idleSeconds !== settings.idleSeconds) {
+    if (reportedIdle !== settings.idleSeconds) {
       const want = settings.idle ?? formatDuration(settings.idleSeconds);
       return {
         ok: false,
-        reason: `idle timeout is ${formatDuration(report.idleSeconds)}, config wants ${want}`,
+        reason: `idle timeout is ${formatDuration(reportedIdle)}, config wants ${want}`,
       };
     }
+  } else if (reportedIdle !== null && reportedIdle !== DEFAULT_AUTO_IDLE_SECONDS) {
+    return {
+      ok: false,
+      reason: `idle timeout is ${formatDuration(reportedIdle)}, config wants ${formatDuration(DEFAULT_AUTO_IDLE_SECONDS)} (default)`,
+    };
   }
   return { ok: true };
 }

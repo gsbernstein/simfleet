@@ -221,7 +221,7 @@ async function checkSimSlim(udid: string, timeoutMs: number): Promise<SimSlimVer
   const [verify, status, report] = await Promise.all([
     run("simslim", ["verify", udid, ...simSlimProfileArgs(simSlimSettings), "--json"], { timeoutMs }),
     simSlimSettings.mode === "auto" ? run("simslim", ["status", udid, "--json"], { timeoutMs }) : null,
-    simSlimSettings.mode === "auto" && simSlimSettings.idleSeconds !== null
+    simSlimSettings.mode === "auto"
       ? run("simslim", ["auto", "report", udid, "--since", "1s", "--json"], { timeoutMs })
       : null,
   ]);

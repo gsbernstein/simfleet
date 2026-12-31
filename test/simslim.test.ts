@@ -36,6 +36,14 @@ describe("simslim settings", () => {
     expect(() => parseSimSlimSettings({ simslimMode: "off" }, null)).toThrow("simslimMode");
     expect(() => parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "5" }, null)).toThrow("duration");
     expect(() => parseSimSlimSettings({ simslimIdle: "5m" }, null)).toThrow("only applies");
+    expect(() => parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "0.4s" }, null)).toThrow("at least 1s");
+    expect(() => parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "0.9s" }, null)).toThrow("at least 1s");
+    expect(parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "0" }, null).idleSeconds).toBe(0);
+  });
+
+  test("truncates fractional durations to whole seconds like SimSlim", () => {
+    expect(parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "1.5s" }, null).idleSeconds).toBe(1);
+    expect(parseSimSlimSettings({ simslimMode: "auto", simslimIdle: "4.35m" }, null).idleSeconds).toBe(261);
   });
 });
 
@@ -61,6 +69,18 @@ describe("simslim verification", () => {
     expect(simSlimVerified(autoMode, missing, autoStatus)).toEqual({
       ok: false,
       reason: "services not disabled: com.apple.healthd",
+    });
+  });
+
+  test("auto mode checks the default 30s timeout when simslimIdle is unset", () => {
+    expect(simSlimVerified(autoMode, extra, autoStatus, null)).toEqual({ ok: true });
+    expect(simSlimVerified(autoMode, extra, autoStatus, "{}")).toEqual({ ok: true });
+    expect(simSlimVerified(autoMode, extra, autoStatus, JSON.stringify({ idleSeconds: 30 }))).toEqual({
+      ok: true,
+    });
+    expect(simSlimVerified(autoMode, extra, autoStatus, JSON.stringify({ idleSeconds: 14_400 }))).toEqual({
+      ok: false,
+      reason: "idle timeout is 4h, config wants 30s (default)",
     });
   });
 
